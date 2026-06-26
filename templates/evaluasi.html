@@ -1,0 +1,614 @@
+{% extends "base.html" %}
+
+{% block title %}Evaluasi Model - Confidence Aware{% endblock %}
+
+{% block page_title %}DASHBOARD EVALUASI & RECOVERY RATE{% endblock %}
+
+{% block head_extra %}
+<script>
+    tailwind.config = {
+        theme: {
+            extend: {
+                colors: {
+                    'primary': '#5D3EBC',
+                    'primary-dark': '#4A2F9B',
+                    'primary-light': '#F4F2FF',
+                    'secondary': '#3B82F6',
+                    'accent': '#10B981',
+                    'error': '#EF4444',
+                    'warning': '#F59E0B',
+                },
+            }
+        }
+    };
+</script>
+<style>
+    .confusion-matrix {
+        border-collapse: separate;
+        border-spacing: 2px;
+    }
+    .confusion-cell {
+        min-width: 80px;
+        text-align: center;
+        font-weight: 600;
+        transition: all 0.3s ease;
+    }
+    .confusion-cell:hover {
+        transform: scale(1.05);
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+    }
+    .animate-pulse-slow {
+        animation: pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-6">
+    <div class="flex flex-col lg:flex-row gap-6">
+        <div class="flex-1 space-y-6">
+            
+            <div class="mdc-card p-6 bg-gradient-to-r from-primary-light to-blue-50 border border-primary/10">
+                <div class="flex items-start gap-4">
+                    <div class="p-3 bg-primary/10 rounded-xl">
+                        <span class="material-icons-round text-primary text-2xl">analytics</span>
+                    </div>
+                    <div class="flex-1">
+                        <h3 class="text-lg font-semibold text-gray-800 mb-2">Evaluasi Performa Model (Real-Time)</h3>
+                        <p class="text-gray-600 text-sm">
+                            Dashboard ini mengevaluasi <strong>YOLOv8</strong>, <strong>SSD</strong>, dan <strong>Confidence-Aware Ensemble</strong> menggunakan dataset validasi secara acak.
+                            Fitur <strong>Recovery Rate</strong> menganalisis seberapa efektif SSD menutupi kelemahan YOLO.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div class="mdc-card p-6 border-l-4 border-l-purple-500 shadow-sm hover:shadow-md transition-all">
+                    <div class="flex justify-between items-start mb-4">
+                        <div>
+                            <h3 class="text-xl font-bold text-gray-800">YOLOv8</h3>
+                            <p class="text-xs text-gray-500">Ultralytics YOLOv8n</p>
+                        </div>
+                        <span class="px-2 py-1 bg-purple-100 text-purple-800 rounded text-xs font-bold">BASE</span>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <div class="flex justify-between text-sm mb-1">
+                            <span>Detection Accuracy</span>
+                            <span id="yoloAccuracy" class="font-bold text-purple-700">0%</span>
+                        </div>
+                        <div class="w-full bg-gray-200 rounded-full h-2">
+                            <div id="yoloAccuracyBar" class="bg-purple-600 h-2 rounded-full transition-all duration-1000" style="width: 0%"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="grid grid-cols-2 gap-4 text-sm">
+                        <div><p class="text-gray-400 text-xs">Precision</p><p id="yoloPrecision" class="font-bold">0%</p></div>
+                        <div><p class="text-gray-400 text-xs">Recall</p><p id="yoloRecall" class="font-bold">0%</p></div>
+                        <div><p class="text-gray-400 text-xs">F1-Score</p><p id="yoloF1" class="font-bold">0%</p></div>
+                        <div><p class="text-gray-400 text-xs">FPS</p><p id="yoloSpeed" class="font-bold">0</p></div>
+                    </div>
+                </div>
+
+                <div class="mdc-card p-6 border-l-4 border-l-blue-500 shadow-sm hover:shadow-md transition-all">
+                    <div class="flex justify-between items-start mb-4">
+                        <div>
+                            <h3 class="text-xl font-bold text-gray-800">SSD</h3>
+                            <p class="text-xs text-gray-500">MobileNetV2 (ONNX)</p>
+                        </div>
+                        <span class="px-2 py-1 bg-blue-100 text-blue-800 rounded text-xs font-bold">SECONDARY</span>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <div class="flex justify-between text-sm mb-1">
+                            <span>Detection Accuracy</span>
+                            <span id="ssdAccuracy" class="font-bold text-blue-700">0%</span>
+                        </div>
+                        <div class="w-full bg-gray-200 rounded-full h-2">
+                            <div id="ssdAccuracyBar" class="bg-blue-600 h-2 rounded-full transition-all duration-1000" style="width: 0%"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="grid grid-cols-2 gap-4 text-sm">
+                        <div><p class="text-gray-400 text-xs">Precision</p><p id="ssdPrecision" class="font-bold">0%</p></div>
+                        <div><p class="text-gray-400 text-xs">Recall</p><p id="ssdRecall" class="font-bold">0%</p></div>
+                        <div><p class="text-gray-400 text-xs">F1-Score</p><p id="ssdF1" class="font-bold">0%</p></div>
+                        <div><p class="text-gray-400 text-xs">FPS</p><p id="ssdSpeed" class="font-bold">0</p></div>
+                    </div>
+                </div>
+
+                <div class="mdc-card p-6 border-l-4 border-l-green-500 bg-green-50/40 shadow-sm hover:shadow-md transition-all">
+                    <div class="flex justify-between items-start mb-4">
+                        <div>
+                            <h3 class="text-xl font-bold text-gray-800">Ensemble</h3>
+                            <p class="text-xs text-gray-500">Confidence-Aware</p>
+                        </div>
+                        <span class="px-2 py-1 bg-green-100 text-green-800 rounded text-xs font-bold flex items-center gap-1">
+                            <span class="material-icons-round text-[10px]">star</span> BEST
+                        </span>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <div class="flex justify-between text-sm mb-1">
+                            <span>Detection Accuracy</span>
+                            <span id="ensembleAccuracy" class="font-bold text-green-700">0%</span>
+                        </div>
+                        <div class="w-full bg-gray-200 rounded-full h-2">
+                            <div id="ensembleAccuracyBar" class="bg-green-600 h-2 rounded-full transition-all duration-1000" style="width: 0%"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="grid grid-cols-2 gap-4 text-sm">
+                        <div><p class="text-gray-400 text-xs">Precision</p><p id="ensemblePrecision" class="font-bold">0%</p></div>
+                        <div><p class="text-gray-400 text-xs">Recall</p><p id="ensembleRecall" class="font-bold">0%</p></div>
+                        <div><p class="text-gray-400 text-xs">F1-Score</p><p id="ensembleF1" class="font-bold">0%</p></div>
+                        <div><p class="text-gray-400 text-xs">FPS</p><p id="ensembleSpeed" class="font-bold">0</p></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mdc-card p-6 border-l-4 border-l-yellow-500 bg-gradient-to-br from-yellow-50 to-white shadow-sm mt-2">
+                <div class="flex flex-col md:flex-row gap-8 items-center">
+                    <div class="md:w-1/3">
+                        <h3 class="text-lg font-bold text-gray-800 flex items-center gap-2 mb-2">
+                            <div class="p-2 bg-yellow-100 rounded-lg">
+                                <span class="material-icons-round text-yellow-600">published_with_changes</span>
+                            </div>
+                            Recovery Rate
+                        </h3>
+                        <p class="text-xs text-gray-600 leading-relaxed">
+                            Metrik ini menunjukkan persentase objek yang <strong>GAGAL dideteksi YOLO</strong> (False Negative), 
+                            namun <strong>BERHASIL diselamatkan</strong> oleh SSD. Ini bukti efektivitas Ensemble.
+                        </p>
+                    </div>
+                    
+                    <div class="md:w-2/3 w-full border-l border-gray-200 md:pl-8">
+                        <div class="flex justify-between items-end mb-2 text-sm">
+                            <div class="text-gray-600">
+                                Total Missed by YOLO: <span id="yoloMissedCount" class="font-bold text-red-500 text-lg ml-1">0</span>
+                            </div>
+                            <div class="text-right">
+                                <span class="text-gray-600">Recovered by SSD:</span>
+                                <span id="ssdRecoveredCount" class="text-2xl font-bold text-green-600 ml-1">0</span>
+                            </div>
+                        </div>
+                        
+                        <div class="w-full bg-gray-200 rounded-full h-6 overflow-hidden relative shadow-inner">
+                            <div id="recoveryBar" class="bg-gradient-to-r from-yellow-400 to-yellow-600 h-6 rounded-full transition-all duration-1000 flex items-center justify-center text-xs font-bold text-white shadow" style="width: 0%">
+                            </div>
+                             <span id="recoveryPercentageText" class="absolute top-0 left-1/2 transform -translate-x-1/2 text-xs font-bold text-gray-600 leading-6" style="display:none">0%</span>
+                        </div>
+                        
+                        <div class="mt-3 p-3 bg-yellow-50 rounded-lg border border-yellow-100">
+                             <p class="text-xs text-gray-500 italic flex items-start gap-2">
+                                <span class="material-icons-round text-[14px] mt-0.5">info</span>
+                                <span id="recoveryDetails">Jalankan evaluasi untuk melihat detail recovery...</span>
+                             </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="mdc-card p-6">
+                    <h3 class="text-sm font-semibold text-gray-700 uppercase mb-4 tracking-wider">Perbandingan Metrik</h3>
+                    <div class="chart-container" style="height: 250px;">
+                        <canvas id="metricsComparisonChart"></canvas>
+                    </div>
+                </div>
+                
+                <div class="mdc-card p-6">
+                    <h3 class="text-sm font-semibold text-gray-700 uppercase mb-4 tracking-wider">Akurasi vs Kecepatan (FPS)</h3>
+                    <div class="chart-container" style="height: 250px;">
+                        <canvas id="speedAccuracyChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mdc-card p-6">
+                <div class="flex flex-col sm:flex-row justify-between items-center mb-6 gap-4">
+                    <h3 class="text-lg font-semibold text-gray-800">Confusion Matrix</h3>
+                    <div class="flex gap-2 p-1 bg-gray-100 rounded-lg">
+                        <button onclick="showConfusionMatrix('yolov8', event)" class="px-4 py-1.5 rounded-md text-sm font-medium transition-all focus:bg-white focus:shadow text-gray-600 hover:text-purple-700">YOLOv8</button>
+    <button onclick="showConfusionMatrix('ssd', event)" class="px-4 py-1.5 rounded-md text-sm font-medium transition-all focus:bg-white focus:shadow text-gray-600 hover:text-blue-700">SSD</button>
+    <button onclick="showConfusionMatrix('ensemble', event)" class="px-4 py-1.5 bg-white shadow text-green-700 rounded-md text-sm font-medium">Ensemble</button>
+                    </div>
+                </div>
+                
+                <div id="confusionMatrixContainer" class="overflow-x-auto min-h-[200px] flex items-center justify-center">
+                    <div class="text-center text-gray-400">
+                        <span class="material-icons-round text-4xl mb-2">grid_view</span>
+                        <p class="text-sm">Matrix akan muncul setelah evaluasi</p>
+                    </div>
+                </div>
+                
+                <div class="mt-4 flex gap-6 text-xs text-gray-500 justify-center">
+                   <div class="flex items-center gap-1"><div class="w-3 h-3 bg-green-200 rounded-sm"></div> Benar (TP)</div>
+                   <div class="flex items-center gap-1"><div class="w-3 h-3 bg-red-100 rounded-sm"></div> Salah (FP/FN)</div>
+                   <div class="flex items-center gap-1"><div class="w-3 h-3 bg-gray-50 border border-gray-200 rounded-sm"></div> Nol</div>
+                </div>
+            </div>
+
+            <div class="mdc-card p-6 border border-gray-100">
+                <h3 class="text-lg font-semibold text-gray-800 mb-6">Konfigurasi Testing Real</h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Jumlah Sample Gambar</label>
+                        <div class="relative">
+                            <input type="number" id="sampleCount" value="20" min="5" max="100" 
+                                   class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent bg-white transition-all">
+                            <div class="absolute right-3 top-1/2 transform -translate-y-1/2 text-sm text-gray-400">images</div>
+                        </div>
+                        <p class="text-xs text-gray-400 mt-1">Disarankan Max 50 agar tidak timeout (Skripsi Safe).</p>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Confidence Threshold</label>
+                        <input type="range" id="confidenceThreshold" min="0.1" max="0.9" step="0.1" value="0.5" 
+                               class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-primary">
+                        <div class="flex justify-between text-xs text-gray-500 mt-1 font-mono">
+                            <span>0.1</span>
+                            <span id="thresholdValue" class="text-primary font-bold">0.5</span>
+                            <span>0.9</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="mt-6">
+                    <button id="btnRunTest" class="w-full mdc-button bg-primary hover:bg-primary-dark text-white rounded-xl px-6 py-4 font-bold shadow-lg hover:shadow-xl hover:-translate-y-0.5 transition-all duration-200 flex justify-center items-center gap-2">
+                        <span class="material-icons-round">play_circle</span>
+                        JALANKAN EVALUASI & ANALISIS RECOVERY
+                    </button>
+                </div>
+            </div>
+            
+            <div class="mdc-card p-6">
+                 <h3 class="text-sm font-semibold text-gray-700 uppercase mb-4 tracking-wider">Ringkasan Numerik</h3>
+                 <div class="overflow-x-auto rounded-lg border border-gray-200">
+                    <table class="w-full text-sm text-left text-gray-700">
+                        <thead class="text-xs text-gray-600 uppercase bg-gray-50 border-b border-gray-200">
+                            <tr>
+                                <th class="px-6 py-3 font-semibold">Model</th>
+                                <th class="px-6 py-3 font-semibold">Accuracy</th>
+                                <th class="px-6 py-3 font-semibold">Precision</th>
+                                <th class="px-6 py-3 font-semibold">Recall</th>
+                                <th class="px-6 py-3 font-semibold">FPS</th>
+                                <th class="px-6 py-3 font-semibold">TP / FP / FN</th>
+                            </tr>
+                        </thead>
+                        <tbody id="resultsTableBody" class="bg-white divide-y divide-gray-100">
+                             <tr><td colspan="6" class="text-center py-8 text-gray-400 italic">Data belum tersedia. Silakan jalankan evaluasi.</td></tr>
+                        </tbody>
+                    </table>
+                 </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // --- VARIABLES ---
+    let evaluationData = {
+        yolov8: { accuracy: 0, precision: 0, recall: 0, f1_score: 0, fps: 0, confusionMatrix: null },
+        ssd: { accuracy: 0, precision: 0, recall: 0, f1_score: 0, fps: 0, confusionMatrix: null },
+        ensemble: { accuracy: 0, precision: 0, recall: 0, f1_score: 0, fps: 0, confusionMatrix: null }
+    };
+    let charts = {};
+    let currentModel = null;
+    
+    // Mapping Label (Backend ID -> Frontend Display)
+    const vehicleClasses = ['Gol II (Mtr)', 'Gol IVA (Mbl)', 'Gol IVB (Pck)', 'Gol VB (Trk)', 'BG'];
+    
+    // --- INITIALIZATION ---
+    document.addEventListener('DOMContentLoaded', function() {
+        initCharts();
+        
+        // Listeners
+        document.getElementById('confidenceThreshold').addEventListener('input', function(e) {
+            document.getElementById('thresholdValue').textContent = e.target.value;
+        });
+        
+        document.getElementById('btnRunTest').addEventListener('click', runEvaluationTest);
+    });
+    
+    // --- MAIN FUNCTION: CALL BACKEND API ---
+    async function runEvaluationTest() {
+        const sampleCount = document.getElementById('sampleCount').value;
+        const confidence = document.getElementById('confidenceThreshold').value;
+        
+        const btn = document.getElementById('btnRunTest');
+        const originalText = btn.innerHTML;
+        
+        // UI Loading State
+        btn.innerHTML = '<span class="material-icons-round animate-spin">sync</span> Sedang Menganalisis (Mohon Tunggu)...';
+        btn.disabled = true;
+        btn.classList.add('opacity-75', 'cursor-not-allowed', 'bg-gray-500');
+        btn.classList.remove('bg-primary', 'hover:bg-primary-dark');
+        
+        try {
+            // CALL FLASK API
+            const response = await fetch('/api/run_evaluation', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    samples: sampleCount,
+                    confidence: confidence
+                })
+            });
+            
+            const data = await response.json();
+            
+            if (data.status === 'error') {
+                throw new Error(data.message);
+            }
+            
+            // UPDATE DATA GLOBAL
+            evaluationData.yolov8 = data.yolov8;
+            evaluationData.ssd = data.ssd;
+            evaluationData.ensemble = data.ensemble;
+            
+            // 1. REFRESH MODEL CARDS
+            updateModelCards();
+            
+            // 2. REFRESH RECOVERY RATE (NEW FEATURE)
+            updateRecoveryCard(data.recovery);
+
+            // 3. REFRESH CHARTS & TABLE
+            updateCharts();
+            updateResultsTable(data);
+            
+            // 4. SHOW DEFAULT CONFUSION MATRIX
+            showConfusionMatrix('ensemble');
+            
+            // Notifikasi Sukses
+            // alert(`Evaluasi Selesai! Recovery Rate: ${data.recovery.rate}%`);
+            
+        } catch (error) {
+            console.error('Error:', error);
+            alert('Gagal melakukan evaluasi: ' + error.message);
+        } finally {
+            // Restore Button
+            btn.innerHTML = originalText;
+            btn.disabled = false;
+            btn.classList.remove('opacity-75', 'cursor-not-allowed', 'bg-gray-500');
+            btn.classList.add('bg-primary', 'hover:bg-primary-dark');
+        }
+    }
+    
+    // --- UPDATE UI FUNCTIONS ---
+    
+    function updateModelCards() {
+        ['yolo', 'ssd', 'ensemble'].forEach(key => {
+            const dataKey = key === 'yolo' ? 'yolov8' : key;
+            const data = evaluationData[dataKey];
+            const prefix = key; 
+            
+            // Update Text
+            document.getElementById(`${prefix}Accuracy`).textContent = data.accuracy.toFixed(1) + '%';
+            document.getElementById(`${prefix}Precision`).textContent = data.precision.toFixed(1) + '%';
+            document.getElementById(`${prefix}Recall`).textContent = data.recall.toFixed(1) + '%';
+            document.getElementById(`${prefix}F1`).textContent = data.f1_score.toFixed(1) + '%';
+            document.getElementById(`${prefix}Speed`).textContent = data.fps.toFixed(1);
+            
+            // Update Bar Animation
+            const bar = document.getElementById(`${prefix}AccuracyBar`);
+            bar.style.width = '0%'; // Reset for animation
+            setTimeout(() => { bar.style.width = data.accuracy + '%'; }, 100);
+        });
+    }
+
+    function updateRecoveryCard(rec) {
+        if (!rec) return;
+
+        // Animate Numbers
+        document.getElementById('yoloMissedCount').textContent = rec.yolo_missed;
+        document.getElementById('ssdRecoveredCount').textContent = rec.ssd_recovered;
+        
+        // Animate Bar
+        const bar = document.getElementById('recoveryBar');
+        const text = document.getElementById('recoveryPercentageText');
+        
+        bar.style.width = '0%';
+        bar.textContent = '';
+        
+        setTimeout(() => { 
+            bar.style.width = rec.rate + '%'; 
+            if(rec.rate > 10) {
+                bar.textContent = rec.rate + '% Recovered';
+                text.style.display = 'none';
+            } else {
+                bar.textContent = '';
+                text.textContent = rec.rate + '%';
+                text.style.display = 'block';
+            }
+        }, 100);
+
+        // Update Details
+        const detailsEl = document.getElementById('recoveryDetails');
+        if (rec.rate > 0 && rec.details.length > 0) {
+            detailsEl.innerHTML = `Objek yang diselamatkan: <b class="text-gray-700">${rec.details.join(', ')}</b>`;
+        } else if (rec.yolo_missed === 0) {
+            detailsEl.innerHTML = `<span class="text-green-600">YOLO sudah sempurna! Tidak ada objek yang terlewat.</span>`;
+        } else {
+            detailsEl.innerHTML = `SSD belum berhasil menyelamatkan objek yang dilewatkan YOLO pada batch ini.`;
+        }
+    }
+    
+    function updateResultsTable(data) {
+        const tbody = document.getElementById('resultsTableBody');
+        tbody.innerHTML = '';
+        
+        const models = [
+            { name: 'YOLOv8', key: 'yolov8', color: 'purple', badge: 'Base' },
+            { name: 'SSD', key: 'ssd', color: 'blue', badge: 'Sec' },
+            { name: 'Ensemble (Confidence)', key: 'ensemble', color: 'green', badge: 'Best' }
+        ];
+        
+        models.forEach(m => {
+            const d = data[m.key];
+            const row = `
+                <tr class="hover:bg-gray-50 border-b last:border-0 transition-colors">
+                    <td class="px-6 py-4 font-medium text-${m.color}-700 flex items-center gap-2">
+                        ${m.name} 
+                        ${m.badge === 'Best' ? '<span class="material-icons-round text-xs text-yellow-500">star</span>' : ''}
+                    </td>
+                    <td class="px-6 py-4 font-bold text-gray-800">${d.accuracy}%</td>
+                    <td class="px-6 py-4 text-gray-600">${d.precision}%</td>
+                    <td class="px-6 py-4 text-gray-600">${d.recall}%</td>
+                    <td class="px-6 py-4 text-gray-600 font-mono">${d.fps}</td>
+                    <td class="px-6 py-4 text-xs font-mono">
+                        <span class="px-1.5 py-0.5 bg-green-100 text-green-700 rounded">TP:${d.total_tp}</span> 
+                        <span class="px-1.5 py-0.5 bg-red-100 text-red-700 rounded">FP:${d.total_fp}</span> 
+                        <span class="px-1.5 py-0.5 bg-gray-100 text-gray-600 rounded">FN:${d.total_fn}</span>
+                    </td>
+                </tr>
+            `;
+            tbody.innerHTML += row;
+        });
+    }
+
+    function showConfusionMatrix(modelKey, e) {
+        // 1. Reset Semua Tombol jadi Abu-abu
+        const buttons = document.querySelectorAll('button[onclick^="showConfusionMatrix"]');
+        buttons.forEach(b => {
+            b.classList.remove('bg-white', 'shadow', 'text-green-700', 'text-blue-700', 'text-purple-700');
+            b.classList.add('text-gray-600');
+        });
+        
+        // 2. Highlight Tombol yang Diklik (Jika ada event)
+        if (e && e.target) {
+            e.target.classList.remove('text-gray-600');
+            e.target.classList.add('bg-white', 'shadow');
+            if(modelKey === 'yolov8') e.target.classList.add('text-purple-700');
+            if(modelKey === 'ssd') e.target.classList.add('text-blue-700');
+            if(modelKey === 'ensemble') e.target.classList.add('text-green-700');
+        } else {
+            // Fallback jika dipanggil otomatis (bukan klik) -> Highlight Ensemble
+             const defaultBtn = document.querySelector(`button[onclick="showConfusionMatrix('${modelKey}', event)"]`);
+             if(defaultBtn) {
+                defaultBtn.classList.remove('text-gray-600');
+                defaultBtn.classList.add('bg-white', 'shadow');
+                if(modelKey === 'yolov8') defaultBtn.classList.add('text-purple-700');
+                if(modelKey === 'ssd') defaultBtn.classList.add('text-blue-700');
+                if(modelKey === 'ensemble') defaultBtn.classList.add('text-green-700');
+             }
+        }
+
+        // 3. Tampilkan Matrix
+        currentModel = modelKey;
+        const container = document.getElementById('confusionMatrixContainer');
+        const matrix = evaluationData[modelKey].confusionMatrix;
+        
+        if (!matrix) {
+            container.innerHTML = '<div class="text-center py-8 text-gray-400">Silakan jalankan evaluasi terlebih dahulu</div>';
+            return;
+        }
+
+        let html = '<table class="confusion-matrix mx-auto shadow-sm rounded-lg overflow-hidden">';
+        
+        // Header Table
+        html += '<thead><tr><th rowspan="2" class="p-3 text-right align-middle bg-gray-50 text-xs font-bold text-gray-500 uppercase tracking-wider border-b border-r">Actual</th><th colspan="5" class="p-2 text-center bg-gray-50 text-xs font-bold text-gray-500 uppercase tracking-wider border-b">Predicted Class</th></tr><tr>';
+        vehicleClasses.forEach(cls => {
+            html += `<th class="confusion-cell p-2 bg-gray-50 text-[10px] text-gray-600 border-b">${cls}</th>`;
+        });
+        html += '</tr></thead><tbody>';
+        
+        // Body Table
+        matrix.forEach((row, i) => {
+            html += `<tr><td class="p-2 font-bold text-[10px] bg-gray-50 text-right border-r text-gray-600">${vehicleClasses[i]}</td>`;
+            row.forEach((val, j) => {
+                let colorClass = 'bg-white';
+                let textClass = 'text-gray-400';
+                
+                if (val > 0) {
+                    textClass = 'text-gray-800 font-bold';
+                    if (i === j) colorClass = 'bg-green-200 text-green-900'; // TP (Benar)
+                    else if (i !== j) colorClass = 'bg-red-100 text-red-900'; // Miss (Salah)
+                } else {
+                    colorClass = 'bg-gray-50'; // Zero (Kosong)
+                }
+                
+                html += `<td class="confusion-cell p-3 border border-gray-100 ${colorClass} ${textClass}">${val}</td>`;
+            });
+            html += '</tr>';
+        });
+        html += '</tbody></table>';
+        
+        container.innerHTML = html;
+        container.classList.add('animate-fade-in'); 
+    }
+    
+    // --- CHARTS ---
+    function initCharts() {
+        // 1. BAR CHART
+        const metricsCtx = document.getElementById('metricsComparisonChart').getContext('2d');
+        charts.metrics = new Chart(metricsCtx, {
+            type: 'bar',
+            data: {
+                labels: ['Accuracy', 'Precision', 'Recall', 'F1-Score'],
+                datasets: [
+                    { label: 'YOLOv8', data: [0,0,0,0], backgroundColor: '#9333ea', borderRadius: 4 },
+                    { label: 'SSD', data: [0,0,0,0], backgroundColor: '#3b82f6', borderRadius: 4 },
+                    { label: 'Ensemble', data: [0,0,0,0], backgroundColor: '#22c55e', borderRadius: 4 }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: { 
+                    y: { beginAtZero: true, max: 100, grid: { color: '#f3f4f6' } },
+                    x: { grid: { display: false } }
+                },
+                plugins: { legend: { position: 'bottom' } }
+            }
+        });
+        
+        // 2. SCATTER CHART
+        const speedCtx = document.getElementById('speedAccuracyChart').getContext('2d');
+        charts.speed = new Chart(speedCtx, {
+            type: 'scatter',
+            data: {
+                datasets: [
+                    { label: 'YOLOv8', data: [{x:0, y:0}], backgroundColor: '#9333ea', pointRadius: 8, pointHoverRadius: 10 },
+                    { label: 'SSD', data: [{x:0, y:0}], backgroundColor: '#3b82f6', pointRadius: 8, pointHoverRadius: 10 },
+                    { label: 'Ensemble', data: [{x:0, y:0}], backgroundColor: '#22c55e', pointRadius: 8, pointHoverRadius: 10 }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: { title: { display: true, text: 'FPS (Speed)' }, min: 0, grid: { color: '#f3f4f6' } },
+                    y: { title: { display: true, text: 'Accuracy (%)' }, min: 0, max: 100, grid: { color: '#f3f4f6' } }
+                },
+                plugins: {
+                    tooltip: {
+                        callbacks: {
+                            label: function(ctx) {
+                                return `${ctx.dataset.label}: ${ctx.raw.y}% Acc @ ${ctx.raw.x} FPS`;
+                            }
+                        }
+                    },
+                    legend: { position: 'bottom' }
+                }
+            }
+        });
+    }
+    
+    function updateCharts() {
+        const d = evaluationData;
+        charts.metrics.data.datasets[0].data = [d.yolov8.accuracy, d.yolov8.precision, d.yolov8.recall, d.yolov8.f1_score];
+        charts.metrics.data.datasets[1].data = [d.ssd.accuracy, d.ssd.precision, d.ssd.recall, d.ssd.f1_score];
+        charts.metrics.data.datasets[2].data = [d.ensemble.accuracy, d.ensemble.precision, d.ensemble.recall, d.ensemble.f1_score];
+        charts.metrics.update();
+        
+        charts.speed.data.datasets[0].data = [{x: d.yolov8.fps, y: d.yolov8.accuracy}];
+        charts.speed.data.datasets[1].data = [{x: d.ssd.fps, y: d.ssd.accuracy}];
+        charts.speed.data.datasets[2].data = [{x: d.ensemble.fps, y: d.ensemble.accuracy}];
+        charts.speed.update();
+    }
+</script>
+{% endblock %}

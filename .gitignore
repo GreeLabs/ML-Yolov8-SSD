@@ -1,0 +1,41 @@
+# --- Python & Virtual Environment ---
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+.env
+yolov8n.pt
+RawVideo
+TestingSystem
+VideoTesting
+see.html
+see2.html
+WeightModel/WeightLama/
+static/debug_results
+
+# --- Database (SQLite) ---
+# Kita ignore database agar data testing di laptopmu tidak tertimpa/terupload
+*.db
+*.sqlite3
+laporan_kendaraan.db
+
+# --- IDE Settings (VS Code, PyCharm, dll) ---
+.vscode/
+.idea/
+*.swp
+
+
+# --- Model Files (Optional) ---
+# GitHub punya limit 100MB per file. 
+# Jika modelmu (best.onnx) > 100MB, kamu butuh Git LFS atau ignore file ini.
+# Jika < 100MB, kamu bisa hapus baris di bawah ini agar model ikut ter-upload.
+# *.pt
+# *.pth
+# *.onnx
+
+# --- OS Generated Files ---
+.DS_Store
+Thumbs.db

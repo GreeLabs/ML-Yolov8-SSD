@@ -1,0 +1,6 @@
+Video,Vehicle Type,Manual,Detected,Error
+Testing1.mp4,Motorcycle,15,0,15
+Testing1.mp4,Car,45,37,8
+Testing1.mp4,Truck,10,33,23
+Testing2.mp4,Motorcycle,60,15,45
+Testing2.mp4,Car,5,0,5
